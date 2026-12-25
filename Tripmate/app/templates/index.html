@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ app_name }} – Intelligent Multi-Agent Travel Planner</title>
+  <meta name="description" content="Transform natural-language travel requests into personalized itineraries, flights, hotels, and budgets powered by LangGraph multi-agent AI." />
+  <link rel="stylesheet" href="/static/css/styles.css?v=3" />
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>
+          </svg>
+        </span>
+        <div>
+          <span class="brand-name">{{ app_name }}</span>
+          <span class="brand-tag">Multi-Agent Travel Planner</span>
+        </div>
+      </div>
+
+      <nav class="header-actions" aria-label="Workspace tools">
+        <span id="backend-badge" class="pill pill-neutral" title="Active LangGraph checkpoint storage">
+          <span class="dot"></span>
+          <span id="backend-label">Checkpointer: {{ checkpoint_backend }}</span>
+        </span>
+        <button id="open-sessions-btn" type="button" class="btn btn-ghost" aria-controls="sessions-dialog">
+          Saved Trips
+          <span id="sessions-count" class="count-badge">0</span>
+        </button>
+        <button id="open-health-btn" type="button" class="btn btn-ghost" aria-controls="health-dialog">
+          System Status
+        </button>
+        <button id="theme-toggle" type="button" class="btn btn-icon" aria-label="Toggle color theme" title="Toggle light/dark mode">
+          <span id="theme-icon" aria-hidden="true">🌙</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" class="container main-layout">
+    <!-- Hero + Planner Form -->
+    <section class="hero-card" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <div class="eyebrow">LangGraph · Groq LLM · AviationStack · Tavily · PostgreSQL</div>
+        <h1 id="hero-title">Turn one travel idea into a complete, coordinated trip plan.</h1>
+        <p class="hero-subtitle">
+          Four specialized AI agents research flights, compare hotels, craft day-by-day itineraries,
+          and calculate realistic trip budgets—with persistent session threads so you can refine any detail.
+        </p>
+      </div>
+
+      <form id="travel-form" class="planner-form" novalidate>
+        <label for="query-input" class="field-label">Describe your ideal trip</label>
+        <textarea
+          id="query-input"
+          name="query"
+          rows="3"
+          required
+          minlength="5"
+          maxlength="1500"
+          placeholder="Example: Plan a 5-day beach and seafood trip from Mumbai to Goa for 2 people under INR 45000 with boutique stays."
+        ></textarea>
+        <p id="query-error" class="field-error" role="alert" hidden></p>
+
+        <div class="chip-row" aria-label="Sample prompts">
+          <span class="chip-label">Try:</span>
+          <button type="button" class="chip" data-prompt="Plan a 5-day beach and seafood trip from Mumbai to Goa for 2 people under INR 45000.">Mumbai → Goa (5d)</button>
+          <button type="button" class="chip" data-prompt="Design a 4-day romantic weekend in Paris from New York for 2 travelers interested in art, cafes, and museums under USD 2800.">New York → Paris (4d)</button>
+          <button type="button" class="chip" data-prompt="Create a 6-day culture, temples, and street food adventure from Bengaluru to Tokyo for 2 people with mid-range hotels under USD 3200.">Bengaluru → Tokyo (6d)</button>
+          <button type="button" class="chip" data-prompt="Plan a 4-day budget backpacking trip from Delhi to Jaipur for 3 friends who love heritage forts and local markets under INR 30000.">Delhi → Jaipur (4d)</button>
+        </div>
+
+        <details class="advanced-options">
+          <summary>Optional trip preferences &amp; exact overrides</summary>
+          <div class="options-grid">
+            <div class="field">
+              <label for="origin-input">Origin city</label>
+              <input id="origin-input" name="origin" type="text" placeholder="e.g. Mumbai" maxlength="80" />
+            </div>
+            <div class="field">
+              <label for="destination-input">Destination city</label>
+              <input id="destination-input" name="destination" type="text" placeholder="e.g. Goa" maxlength="80" />
+            </div>
+            <div class="field">
+              <label for="start-date-input">Start date</label>
+              <input id="start-date-input" name="start_date" type="date" />
+            </div>
+            <div class="field">
+              <label for="end-date-input">End date</label>
+              <input id="end-date-input" name="end_date" type="date" />
+            </div>
+            <div class="field">
+              <label for="days-input">Duration (days)</label>
+              <input id="days-input" name="duration_days" type="number" min="1" max="21" placeholder="Auto" />
+            </div>
+            <div class="field">
+              <label for="travelers-input">Travelers</label>
+              <input id="travelers-input" name="travelers" type="number" min="1" max="12" placeholder="Auto" />
+            </div>
+            <div class="field">
+              <label for="budget-input">Total budget</label>
+              <input id="budget-input" name="budget" type="number" min="1" step="any" placeholder="e.g. 45000" />
+            </div>
+            <div class="field">
+              <label for="currency-select">Currency</label>
+              <select id="currency-select" name="currency">
+                <option value="">Auto-detect</option>
+                <option value="INR" selected>INR (₹)</option>
+                <option value="USD">USD ($)</option>
+                <option value="EUR">EUR (€)</option>
+                <option value="GBP">GBP (£)</option>
+                <option value="JPY">JPY (¥)</option>
+                <option value="AED">AED</option>
+                <option value="SGD">SGD (S$)</option>
+                <option value="THB">THB (฿)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="cabin-select">Cabin class</label>
+              <select id="cabin-select" name="cabin_class">
+                <option value="economy">Economy</option>
+                <option value="premium_economy">Premium Economy</option>
+                <option value="business">Business</option>
+                <option value="first">First Class</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="style-select">Stay style</label>
+              <select id="style-select" name="accommodation_style">
+                <option value="">Auto-detect</option>
+                <option value="budget">Budget</option>
+                <option value="mid-range">Mid-range</option>
+                <option value="boutique">Boutique</option>
+                <option value="luxury">Luxury</option>
+              </select>
+            </div>
+            <div class="field field-wide">
+              <label for="preferences-input">Interests (comma-separated)</label>
+              <input id="preferences-input" name="preferences" type="text" placeholder="e.g. beaches, seafood, sunset spots, local markets" />
+            </div>
+          </div>
+        </details>
+
+        <div class="form-footer">
+          <div class="form-hint">
+            <span id="thread-indicator">New planning thread will be created automatically.</span>
+            <button id="reset-thread-btn" type="button" class="link-btn" hidden>Start new trip</button>
+          </div>
+          <div class="form-buttons">
+            <button id="clear-btn" type="button" class="btn btn-secondary">Clear</button>
+            <button id="submit-btn" type="submit" class="btn btn-primary">
+              <span class="btn-text">Generate Travel Plan</span>
+              <span class="spinner" aria-hidden="true" hidden></span>
+            </button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- Live Agent Pipeline Progress -->
+    <section id="pipeline-status" class="pipeline-card" aria-live="polite" hidden>
+      <div class="pipeline-header">
+        <strong>Coordinating Multi-Agent Workflow</strong>
+        <span class="muted">Running LangGraph state graph…</span>
+      </div>
+      <ol class="pipeline-steps" id="pipeline-steps">
+        <li data-step="0"><span>1</span> Intent Parser</li>
+        <li data-step="1"><span>2</span> Flight Agent</li>
+        <li data-step="2"><span>3</span> Hotel Agent</li>
+        <li data-step="3"><span>4</span> Itinerary Agent</li>
+        <li data-step="4"><span>5</span> Budget &amp; Advisor</li>
+      </ol>
+    </section>
+
+    <!-- Global Error Banner -->
+    <div id="error-banner" class="alert alert-error" role="alert" hidden>
+      <div>
+        <strong>Unable to generate travel plan</strong>
+        <p id="error-banner-text"></p>
+      </div>
+      <button id="dismiss-error-btn" type="button" class="btn btn-ghost btn-sm" aria-label="Dismiss error">✕</button>
+    </div>
+
+    <!-- Results Workspace -->
+    <section id="results-section" class="results-section" aria-label="Generated travel plan" hidden>
+      <!-- Active Session / Actions Header -->
+      <div class="plan-header-card">
+        <div class="plan-header-main">
+          <div class="plan-badges" id="plan-badges"></div>
+          <h2 id="plan-title">Trip Plan</h2>
+          <p id="plan-subtitle" class="muted"></p>
+        </div>
+        <div class="plan-actions">
+          <button id="export-json-btn" type="button" class="btn btn-secondary btn-sm">Export JSON</button>
+          <button id="print-plan-btn" type="button" class="btn btn-secondary btn-sm">Print / PDF</button>
+        </div>
+      </div>
+
+      <!-- KPI Summary Strip -->
+      <div class="kpi-grid" id="kpi-grid"></div>
+
+      <!-- Navigation Tabs -->
+      <div class="tabs-bar" role="tablist" aria-label="Travel plan views">
+        <button class="tab-btn active" role="tab" aria-selected="true" aria-controls="panel-overview" id="tab-overview" data-tab="overview">Overview</button>
+        <button class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-flights" id="tab-flights" data-tab="flights">Flights</button>
+        <button class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-hotels" id="tab-hotels" data-tab="hotels">Hotels</button>
+        <button class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-itinerary" id="tab-itinerary" data-tab="itinerary">Itinerary</button>
+        <button class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-budget" id="tab-budget" data-tab="budget">Budget</button>
+        <button class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-agents" id="tab-agents" data-tab="agents">Agents &amp; Trace</button>
+      </div>
+
+      <div id="panel-overview" class="tab-panel active" role="tabpanel" aria-labelledby="tab-overview"></div>
+      <div id="panel-flights" class="tab-panel" role="tabpanel" aria-labelledby="tab-flights" hidden></div>
+      <div id="panel-hotels" class="tab-panel" role="tabpanel" aria-labelledby="tab-hotels" hidden></div>
+      <div id="panel-itinerary" class="tab-panel" role="tabpanel" aria-labelledby="tab-itinerary" hidden></div>
+      <div id="panel-budget" class="tab-panel" role="tabpanel" aria-labelledby="tab-budget" hidden></div>
+      <div id="panel-agents" class="tab-panel" role="tabpanel" aria-labelledby="tab-agents" hidden></div>
+
+      <!-- Follow-up Thread Continuation Bar -->
+      <form id="followup-form" class="followup-card" novalidate>
+        <div class="followup-header">
+          <strong>Refine this plan in the same session thread</strong>
+          <span id="followup-thread-badge" class="pill pill-neutral"></span>
+        </div>
+        <div class="followup-row">
+          <input
+            id="followup-input"
+            type="text"
+            minlength="5"
+            maxlength="1000"
+            placeholder="e.g. Swap day 3 for water sports and switch to a cheaper budget hotel"
+          />
+          <button id="followup-btn" type="submit" class="btn btn-primary">Update Plan</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Architecture Overview (Always visible before first plan) -->
+    <section id="agents-overview" class="agents-overview" aria-labelledby="agents-heading">
+      <div class="section-head">
+        <h2 id="agents-heading">Specialized Multi-Agent Architecture</h2>
+        <p class="muted">Every request flows through a shared, checkpointed LangGraph state pipeline.</p>
+      </div>
+      <div class="agent-grid">
+        {% for agent in agents %}
+        <article class="agent-card">
+          <div class="agent-index">Agent {{ loop.index }}</div>
+          <h3>{{ agent.name }}</h3>
+          <p>{{ agent.role }}</p>
+          <div class="tag-row">
+            {% for tool in agent.tools %}
+            <span class="tag">{{ tool }}</span>
+            {% endfor %}
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>{{ app_name }} v{{ version }} · FastAPI + LangGraph + LangChain + Groq + AviationStack + Tavily + PostgreSQL</span>
+      <a href="/docs" target="_blank" rel="noopener noreferrer">OpenAPI Docs ↗</a>
+    </div>
+  </footer>
+
+  <!-- Saved Sessions Dialog -->
+  <dialog id="sessions-dialog" class="modal-dialog" aria-labelledby="sessions-dialog-title">
+    <div class="dialog-header">
+      <h2 id="sessions-dialog-title">Saved Travel Planning Sessions</h2>
+      <button type="button" class="btn btn-icon" data-close-dialog="sessions-dialog" aria-label="Close">✕</button>
+    </div>
+    <div id="sessions-list" class="dialog-body">
+      <p class="muted">Loading sessions…</p>
+    </div>
+  </dialog>
+
+  <!-- System Health Dialog -->
+  <dialog id="health-dialog" class="modal-dialog" aria-labelledby="health-dialog-title">
+    <div class="dialog-header">
+      <h2 id="health-dialog-title">System &amp; Integration Status</h2>
+      <button type="button" class="btn btn-icon" data-close-dialog="health-dialog" aria-label="Close">✕</button>
+    </div>
+    <div id="health-body" class="dialog-body">
+      <p class="muted">Checking integrations…</p>
+    </div>
+  </dialog>
+
+  <script src="/static/js/app.js?v=3" defer></script>
+</body>
+</html>
